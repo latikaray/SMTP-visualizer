@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SMTP Protocol Visualizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .component {
+            transition: all 0.3s ease-in-out;
+            border: 2px solid transparent;
+        }
+        .component.active {
+            border-color: #3b82f6; /* blue-500 */
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.5);
+        }
+        #email-icon {
+            position: absolute;
+            transition: all 1.5s ease-in-out;
+            z-index: 10;
+        }
+        .log-entry {
+            transition: all 0.5s ease-in-out;
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        .log-entry.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .path {
+            stroke-dasharray: 1000;
+            stroke-dashoffset: 1000;
+            animation: draw 2s forwards;
+        }
+        @keyframes draw {
+            to {
+                stroke-dashoffset: 0;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen flex flex-col items-center justify-center p-4">
+    <div class="w-full max-w-7xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-100">SMTP Protocol Visualizer</h1>
+            <p class="text-lg text-gray-400 mt-2">Watch the journey of an email from sender to receiver.</p>
+        </header>
+
+        <div class="bg-gray-800 p-6 rounded-2xl shadow-2xl border border-gray-700">
+            <!-- Visualization Area -->
+            <div id="visualization-area" class="relative mb-6 h-64 md:h-80 flex items-center justify-between">
+                <!-- Email Icon -->
+                <div id="email-icon" class="w-10 h-10 p-2 bg-blue-500 rounded-lg shadow-lg" style="top: 40%; left: 5%;">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6 text-white">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" />
+                    </svg>
+                </div>
+                
+                <!-- Drawing Paths -->
+                <svg id="path-svg" class="absolute w-full h-full top-0 left-0" style="display: none;"></svg>
+
+                <!-- Components -->
+                <div class="flex justify-between w-full h-full items-center">
+                    <!-- Sender Side -->
+                    <div class="flex flex-col items-center w-1/5">
+                        <div id="sender-mua" class="component bg-gray-700 p-3 rounded-lg text-center w-full">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 mx-auto mb-2 text-blue-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17.25v1.007a3 3 0 01-.879 2.122L7.5 21h9l-1.621-1.621A3 3 0 0115 18.257V17.25m6-12V15a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 15V5.25A2.25 2.25 0 015.25 3h13.5A2.25 2.25 0 0121 5.25z" /></svg>
+                            <p class="font-semibold text-sm">Sender MUA</p>
+                            <p class="text-xs text-gray-400">(e.g. Outlook)</p>
+                        </div>
+                    </div>
+
+                    <!-- Sender Server -->
+                     <div class="flex-grow flex justify-center items-center w-1/4 h-full">
+                        <div class="border-2 border-dashed border-gray-600 rounded-xl p-4 h-5/6 w-full flex flex-col justify-around items-center">
+                            <p class="text-center font-bold text-gray-400 mb-2">Sender Mail Server</p>
+                            <div id="sender-msa" class="component bg-gray-700 p-3 rounded-lg text-center w-11/12">
+                                <p class="font-semibold text-sm">MSA</p>
+                            </div>
+                            <div id="sender-mta" class="component bg-gray-700 p-3 rounded-lg text-center w-11/12">
+                                <p class="font-semibold text-sm">MTA</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Internet Gap -->
+                    <div class="w-1/6 flex justify-center items-center text-gray-500 font-bold">SMTP</div>
+
+                    <!-- Receiver Server -->
+                    <div class="flex-grow flex justify-center items-center w-1/4 h-full">
+                        <div class="border-2 border-dashed border-gray-600 rounded-xl p-4 h-5/6 w-full flex flex-col justify-around items-center">
+                             <p class="text-center font-bold text-gray-400 mb-2">Receiver Mail Server</p>
+                            <div id="receiver-mta" class="component bg-gray-700 p-3 rounded-lg text-center w-11/12">
+                                <p class="font-semibold text-sm">MTA</p>
+                            </div>
+                             <div id="receiver-mda" class="component bg-gray-700 p-3 rounded-lg text-center w-11/12">
+                                <p class="font-semibold text-sm">MDA</p>
+                            </div>
+                            <div id="receiver-mailbox" class="component bg-gray-700 p-3 rounded-lg text-center w-11/12">
+                                <p class="font-semibold text-sm">Mailbox</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Receiver Side -->
+                    <div class="flex flex-col items-center w-1/5">
+                        <div id="receiver-mua" class="component bg-gray-700 p-3 rounded-lg text-center w-full">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 mx-auto mb-2 text-blue-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17.25v1.007a3 3 0 01-.879 2.122L7.5 21h9l-1.621-1.621A3 3 0 0115 18.257V17.25m6-12V15a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 15V5.25A2.25 2.25 0 015.25 3h13.5A2.25 2.25 0 0121 5.25z" /></svg>
+                            <p class="font-semibold text-sm">Receiver MUA</p>
+                            <p class="text-xs text-gray-400">Fetches via POP3/IMAP</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Controls and Log -->
+            <div class="flex flex-col md:flex-row gap-6 mt-8">
+                <div class="md:w-1/3 text-center">
+                    <button id="send-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg w-full transition-all duration-300 shadow-lg">
+                        Send Email
+                    </button>
+                    <button id="reset-btn" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-3 px-6 rounded-lg w-full transition-all duration-300 mt-4" style="display: none;">
+                        Reset
+                    </button>
+                </div>
+                <div class="md:w-2/3 bg-gray-900 rounded-lg p-4 border border-gray-700 h-64 overflow-y-auto">
+                    <div id="log-console" class="text-sm font-mono whitespace-pre-wrap">
+                        <p class="text-gray-500">Click 'Send Email' to begin the simulation...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <footer class="text-center mt-8 text-gray-500 text-sm">
+            <p>MUA: Mail User Agent | MSA: Mail Submission Agent | MTA: Mail Transfer Agent | MDA: Mail Delivery Agent</p>
+        </footer>
+    </div>
+
+    <!-- Gemini Explanation Modal -->
+    <div id="gemini-modal" class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center p-4 z-50" style="display: none;">
+        <div class="bg-gray-800 rounded-2xl shadow-2xl border border-gray-700 w-full max-w-2xl p-6 relative">
+            <button id="close-modal-btn" class="absolute top-4 right-4 text-gray-400 hover:text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <h2 class="text-2xl font-bold text-gray-100 mb-4">✨ What does this mean?</h2>
+            <div id="gemini-content" class="text-gray-300 leading-relaxed">
+                <!-- Explanation will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const sendBtn = document.getElementById('send-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const emailIcon = document.getElementById('email-icon');
+        const logConsole = document.getElementById('log-console');
+        const vizArea = document.getElementById('visualization-area');
+        const pathSvg = document.getElementById('path-svg');
+        const geminiModal = document.getElementById('gemini-modal');
+        const geminiContent = document.getElementById('gemini-content');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+
+        const components = {
+            'sender-mua': document.getElementById('sender-mua'),
+            'sender-msa': document.getElementById('sender-msa'),
+            'sender-mta': document.getElementById('sender-mta'),
+            'receiver-mta': document.getElementById('receiver-mta'),
+            'receiver-mda': document.getElementById('receiver-mda'),
+            'receiver-mailbox': document.getElementById('receiver-mailbox'),
+            'receiver-mua': document.getElementById('receiver-mua')
+        };
+        
+        const initialEmailPos = { left: '5%', top: '40%' };
+        let logCounter = 0;
+
+        function getElementCenter(el) {
+            const rect = el.getBoundingClientRect();
+            const parentRect = vizArea.getBoundingClientRect();
+            return {
+                x: rect.left - parentRect.left + rect.width / 2,
+                y: rect.top - parentRect.top + rect.height / 2,
+            };
+        }
+
+        function moveEmailTo(targetEl) {
+            const targetPos = targetEl.getBoundingClientRect();
+            const parentPos = vizArea.getBoundingClientRect();
+            const emailSize = emailIcon.getBoundingClientRect();
+            emailIcon.style.left = `${targetPos.left - parentPos.left + (targetPos.width / 2) - (emailSize.width / 2)}px`;
+            emailIcon.style.top = `${targetPos.top - parentPos.top + (targetPos.height / 2) - (emailSize.height / 2)}px`;
+        }
+
+        function setActiveComponent(key) {
+            Object.values(components).forEach(c => c.classList.remove('active'));
+            if (components[key]) components[key].classList.add('active');
+        }
+        
+        function drawPath(startEl, endEl, delay = 0) {
+            const start = getElementCenter(startEl);
+            const end = getElementCenter(endEl);
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', `M ${start.x} ${start.y} L ${end.x} ${end.y}`);
+            path.setAttribute('stroke', '#3b82f6');
+            path.setAttribute('stroke-width', '2');
+            path.setAttribute('fill', 'none');
+            path.classList.add('path');
+            path.style.animationDelay = `${delay}s`;
+            pathSvg.appendChild(path);
+        }
+
+        function logMessage(message, type = 'info') {
+            logCounter++;
+            const container = document.createElement('div');
+            container.className = 'log-entry flex items-center justify-between min-h-[28px]';
+
+            const entry = document.createElement('p');
+            let prefix = '';
+            if (type === 'command') {
+                entry.className = 'text-green-400';
+                prefix = '>> ';
+            } else if (type === 'response') {
+                entry.className = 'text-yellow-400';
+                prefix = '<< ';
+            } else {
+                entry.className = 'text-gray-300';
+            }
+            entry.textContent = prefix + message;
+            container.appendChild(entry);
+
+            // Add explain button for commands and responses, avoiding placeholders
+            if ((type === 'command' || type === 'response') && message.trim() !== '.' && !message.startsWith('[')) {
+                const explainBtn = document.createElement('button');
+                explainBtn.innerHTML = `✨ Explain`;
+                explainBtn.className = 'text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-full px-3 py-1 ml-4 whitespace-nowrap explain-btn transition-colors';
+                explainBtn.dataset.command = message;
+                container.appendChild(explainBtn);
+            }
+            
+            logConsole.appendChild(container);
+
+            setTimeout(() => container.classList.add('visible'), logCounter * 50);
+
+            logConsole.scrollTop = logConsole.scrollHeight;
+        }
+
+        const steps = [
+            { comp: 'sender-mua', duration: 1500, logs: [
+                { msg: "1. Composing email in Mail User Agent (MUA)...", type: 'info' },
+                { msg: "Connecting to Sender Mail Server...", type: 'info' }
+            ]},
+            { comp: 'sender-msa', duration: 3000, target: 'sender-msa', logs: [
+                { msg: "2. MUA sends email to Mail Submission Agent (MSA) via SMTP.", type: 'info' },
+                { msg: "HELO sender.client", type: 'command' },
+                { msg: "250 OK", type: 'response' },
+                { msg: "MAIL FROM: <sender@example.com>", type: 'command' },
+                { msg: "250 OK", type: 'response' },
+                { msg: "RCPT TO: <receiver@example.com>", type: 'command' },
+                { msg: "250 OK", type: 'response' },
+                { msg: "DATA", type: 'command' },
+                { msg: "354 Start mail input", type: 'response' },
+                { msg: "[Email Body & Headers]", type: 'command' },
+                { msg: ".", type: 'command' },
+                { msg: "250 OK: Queued", type: 'response' }
+            ]},
+            { comp: 'sender-mta', duration: 1500, target: 'sender-mta', logs: [
+                { msg: "3. MSA passes the email to the Mail Transfer Agent (MTA).", type: 'info' }
+            ]},
+            { comp: 'receiver-mta', duration: 2000, target: 'receiver-mta', logs: [
+                { msg: "4. Sender's MTA transfers email to Receiver's MTA over the internet.", type: 'info' },
+                { msg: "Sender MTA looks up receiver's domain MX records...", type: 'info' },
+                { msg: "Connection established with receiver.server", type: 'response' },
+            ]},
+            { comp: 'receiver-mda', duration: 1500, target: 'receiver-mda', logs: [
+                { msg: "5. Receiver's MTA passes email to Mail Delivery Agent (MDA).", type: 'info' }
+            ]},
+            { comp: 'receiver-mailbox', duration: 1500, target: 'receiver-mailbox', logs: [
+                { msg: "6. MDA stores the email in the recipient's mailbox.", type: 'info' },
+                { msg: "Email is now available for retrieval.", type: 'info' }
+            ]},
+             { comp: 'receiver-mua', duration: 2000, logs: [
+                { msg: "7. Recipient's MUA can fetch the email using POP3/IMAP.", type: 'info' }
+            ]},
+        ];
+
+        async function startAnimation() {
+            sendBtn.disabled = true;
+            sendBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            logConsole.innerHTML = '';
+            pathSvg.innerHTML = '';
+            pathSvg.style.display = 'block';
+            logCounter = 0;
+            
+            let lastElement = components['sender-mua'];
+
+            for (let i = 0; i < steps.length; i++) {
+                const step = steps[i];
+                setActiveComponent(step.comp);
+                
+                if (step.target) {
+                    const targetEl = components[step.target];
+                    moveEmailTo(targetEl);
+                    drawPath(lastElement, targetEl, 0.1);
+                    lastElement = targetEl;
+                } else if(step.comp === 'receiver-mua') {
+                     drawPath(components['receiver-mailbox'], components['receiver-mua'], 0.1);
+                }
+                
+                for(const log of step.logs) {
+                    await new Promise(resolve => setTimeout(() => {
+                        logMessage(log.msg, log.type);
+                        resolve();
+                    }, 50));
+                }
+                
+                await new Promise(resolve => setTimeout(resolve, step.duration));
+            }
+            
+            setActiveComponent(null);
+            resetBtn.style.display = 'block';
+        }
+
+        function resetAnimation() {
+            sendBtn.disabled = false;
+            sendBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            resetBtn.style.display = 'none';
+            pathSvg.style.display = 'none';
+            emailIcon.style.left = initialEmailPos.left;
+            emailIcon.style.top = initialEmailPos.top;
+            logConsole.innerHTML = '<p class="text-gray-500">Click \'Send Email\' to begin the simulation...</p>';
+            setActiveComponent(null);
+        }
+
+        async function getExplanation(commandText) {
+            geminiModal.style.display = 'flex';
+            geminiContent.innerHTML = '<div class="animate-spin rounded-full h-8 w-8 border-b-2 border-white mx-auto"></div>';
+
+            const apiKey = "AIzaSyB4e_zwFUASchvS646VAcGjb5E0jytI9LA"; 
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            const systemPrompt = "You are a helpful assistant and an expert on network protocols. Explain the following SMTP command or server response in simple, easy-to-understand terms for someone new to the topic. Keep the explanation concise, between 2-4 sentences.";
+            const userQuery = `Explain this SMTP line: "${commandText}"`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) throw new Error(`API call failed: ${response.status}`);
+
+                const result = await response.json();
+                const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                if (text) {
+                    geminiContent.innerHTML = text.replace(/\n/g, '<br>');
+                } else {
+                    throw new Error("No content received from API.");
+                }
+            } catch (error) {
+                console.error("Gemini API Error:", error);
+                geminiContent.textContent = "Sorry, I couldn't get an explanation at this time. Please try again later.";
+            }
+        }
+        
+        // Event Listeners
+        sendBtn.addEventListener('click', startAnimation);
+        resetBtn.addEventListener('click', resetAnimation);
+        closeModalBtn.addEventListener('click', () => geminiModal.style.display = 'none');
+        geminiModal.addEventListener('click', (e) => {
+             if (e.target === geminiModal) geminiModal.style.display = 'none';
+        });
+
+        logConsole.addEventListener('click', (e) => {
+            if (e.target && e.target.classList.contains('explain-btn')) {
+                const commandText = e.target.dataset.command;
+                getExplanation(commandText);
+            }
+        });
+
+    </script>
+</body>
+</html>
+
