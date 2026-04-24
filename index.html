@@ -341,8 +341,6 @@
             geminiModal.style.display = 'flex';
             geminiContent.innerHTML = '<div class="animate-spin rounded-full h-8 w-8 border-b-2 border-white mx-auto"></div>';
 
-            const apiKey = "AIzaSyB4e_zwFUASchvS646VAcGjb5E0jytI9LA"; 
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
 
             const systemPrompt = "You are a helpful assistant and an expert on network protocols. Explain the following SMTP command or server response in simple, easy-to-understand terms for someone new to the topic. Keep the explanation concise, between 2-4 sentences.";
             const userQuery = `Explain this SMTP line: "${commandText}"`;
